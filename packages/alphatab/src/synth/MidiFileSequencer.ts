@@ -707,14 +707,25 @@ export class MidiFileSequencer {
         let bpm: number = 120;
         let timeSignatureNumerator = 4;
         let timeSignatureDenominator = 4;
-        if (this._mainState.eventIndex === 0) {
-            bpm = this._mainState.tempoChanges[0].bpm;
-            timeSignatureNumerator = this._mainState.firstTimeSignatureNumerator;
-            timeSignatureDenominator = this._mainState.firstTimeSignatureDenominator;
-        } else {
-            bpm = this._synthesizer.currentTempo;
-            timeSignatureNumerator = this._synthesizer.timeSignatureNumerator;
-            timeSignatureDenominator = this._synthesizer.timeSignatureDenominator;
+        bpm = this._mainState.tempoChanges.length > 0 ? this._mainState.tempoChanges[0].bpm : bpm;
+        timeSignatureNumerator = this._mainState.firstTimeSignatureNumerator;
+        timeSignatureDenominator = this._mainState.firstTimeSignatureDenominator;
+        if (this._mainState.currentTime > 0) {
+            // the playhead is not at the start: read the tempo and time signature in force there,
+            // not the song's first ones, so the count-in runs at the speed the next bar plays at
+            for (const synthEvent of this._mainState.synthData) {
+                if (synthEvent.time > this._mainState.currentTime) {
+                    break;
+                }
+                if (synthEvent.event.type === MidiEventType.TempoChange) {
+                    const meta: TempoChangeEvent = synthEvent.event as TempoChangeEvent;
+                    bpm = MidiFileSequencer._sanitizeBpm(meta.beatsPerMinute);
+                } else if (synthEvent.event.type === MidiEventType.TimeSignature) {
+                    const meta: TimeSignatureEvent = synthEvent.event as TimeSignatureEvent;
+                    timeSignatureNumerator = meta.numerator;
+                    timeSignatureDenominator = Math.pow(2, meta.denominatorIndex);
+                }
+            }
         }
 
         state.tempoChanges.push(new MidiFileSequencerTempoChange(bpm, 0, 0));
