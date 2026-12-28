@@ -509,6 +509,15 @@ export class AlphaTex1LanguageDefinitions {
                 ['balance', [[[[106], 0]]]],
                 ['instrument', [[[[106], 0]], [[[107, 100], 0]], [[[100], 0, ['percussion']]]]],
                 ['bank', [[[[106], 0]]]],
+                [
+                    'midichannel',
+                    [
+                        [
+                            [[106], 0],
+                            [[106], 0]
+                        ]
+                    ]
+                ],
                 ['multibarrest', null]
             ]
         ],
@@ -739,6 +748,7 @@ export class AlphaTex1LanguageDefinitions {
         ['spu', null],
         ['spe', null],
         ['slashed', null],
+        ['empty', null],
         ['ds', null],
         ['glpf', null],
         ['glpt', null],

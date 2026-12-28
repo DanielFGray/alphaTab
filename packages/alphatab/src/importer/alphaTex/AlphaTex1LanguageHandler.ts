@@ -513,6 +513,10 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                     if (articulation) {
                         percussionArticulationNames.set(articulationName.toLowerCase(), articulation.uniqueId);
                         return ApplyNodeResult.Applied;
+                    } else if (number >= 1 && number <= 127) {
+                        // a MIDI key without an articulation, the note plays the key as it is
+                        percussionArticulationNames.set(articulationName.toLowerCase(), `.${number}`);
+                        return ApplyNodeResult.Applied;
                     } else {
                         const articulations = Array.from(PercussionMapper.instrumentArticulationIds())
                             .map(n => `${n}`)
@@ -1634,6 +1638,10 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                 case 'bank':
                     track.playbackInfo.bank = (p.arguments!.arguments[0] as AlphaTexNumberLiteral).value;
                     break;
+                case 'midichannel':
+                    track.playbackInfo.primaryChannel = (p.arguments!.arguments[0] as AlphaTexNumberLiteral).value;
+                    track.playbackInfo.secondaryChannel = (p.arguments!.arguments[1] as AlphaTexNumberLiteral).value;
+                    break;
             }
         }
     }
@@ -2127,6 +2135,9 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                 return ApplyNodeResult.Applied;
             case 'spe':
                 AlphaTex1LanguageHandler._applySustainPedal(importer, beat, SustainPedalMarkerType.Up, true);
+                return ApplyNodeResult.Applied;
+            case 'empty':
+                beat.isEmpty = true;
                 return ApplyNodeResult.Applied;
             case 'slashed':
                 beat.slashed = true;
@@ -3203,6 +3214,33 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
         }
     }
 
+    /**
+     * Declares the MIDI keys played on the staff which have no articulation to name them.
+     */
+    private static _buildUnnamedArticulationNodes(staff: Staff): AlphaTexMetaDataNode[] {
+        const keys = new Set<number>();
+        for (const bar of staff.bars) {
+            for (const voice of bar.voices) {
+                for (const beat of voice.beats) {
+                    for (const note of beat.notes) {
+                        if (
+                            PercussionMapper.getArticulationName(note) ===
+                            PercussionMapper.unnamedArticulationName(note.percussionArticulation)
+                        ) {
+                            keys.add(note.percussionArticulation);
+                        }
+                    }
+                }
+            }
+        }
+        return Array.from(keys, key =>
+            Atnf.meta(
+                'articulation',
+                Atnf.args([Atnf.string(PercussionMapper.unnamedArticulationName(key)), Atnf.number(key)])
+            )
+        );
+    }
+
     private static _buildStaffMetaDataNodes(nodes: AlphaTexMetaDataNode[], staff: Staff) {
         const firstStaffMetaIndex = nodes.length;
 
@@ -3211,6 +3249,7 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
         }
         if (staff.isPercussion) {
             nodes.push(Atnf.identMeta('articulation', 'defaults'));
+            nodes.push(...AlphaTex1LanguageHandler._buildUnnamedArticulationNodes(staff));
         } else if (staff.isStringed) {
             const tuning = Atnf.meta(
                 'tuning',
@@ -3400,17 +3439,17 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
         for (const a of masterBar.tempoAutomations) {
             const tempo = Atnf.meta(
                 'tempo',
-                Atnf.args([
-                    Atnf.number(a.value),
-                    a.text ? Atnf.string(a.text) : undefined,
-                    a.ratioPosition > 0 ? Atnf.number(a.ratioPosition) : undefined,
-                    !a.isVisible ? Atnf.ident('hide') : undefined
-                ])
+                Atnf.args(
+                    [
+                        Atnf.number(a.value),
+                        a.text ? Atnf.string(a.text) : undefined,
+                        a.ratioPosition > 0 ? Atnf.number(a.ratioPosition) : undefined,
+                        !a.isVisible ? Atnf.ident('hide') : undefined
+                    ],
+                    // a percussion beat starts with a string, which a bare tempo would take as its label
+                    masterBar.score.tracks[0].staves[0].isPercussion ? true : undefined
+                )
             );
-            if (tempo.arguments!.arguments.length === 1) {
-                tempo.arguments!.openParenthesis = undefined;
-                tempo.arguments!.closeParenthesis = undefined;
-            }
             nodes.push(tempo);
         }
 
@@ -3494,6 +3533,36 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
         return node;
     }
 
+    /**
+     * The `midiChannel` property, unless the importer would assign these channels by itself.
+     */
+    private static _buildMidiChannelProperty(track: Track): [string, AlphaTexArgumentList] | undefined {
+        const primary = track.playbackInfo.primaryChannel;
+        const secondary = track.playbackInfo.secondaryChannel;
+        const assigned = track.isPercussion
+            ? [SynthConstants.PercussionChannel, SynthConstants.PercussionChannel]
+            : [track.index * 2, track.index * 2 + 1];
+        if (primary === assigned[0] && secondary === assigned[1]) {
+            return undefined;
+        }
+        return ['midiChannel', Atnf.args([Atnf.number(primary), Atnf.number(secondary)])!];
+    }
+
+    /**
+     * Whether this is the instrument change which finishing a percussion track adds by itself.
+     */
+    private static _isImpliedPercussionInstrument(beat: Beat, automation: Automation): boolean {
+        const bar = beat.voice.bar;
+        return (
+            bar.staff.isPercussion &&
+            automation.value === bar.staff.track.playbackInfo.program &&
+            bar.staff.index === 0 &&
+            bar.index === 0 &&
+            beat.voice.index === 0 &&
+            beat.index === 0
+        );
+    }
+
     private static _buildNewTrackNode(track: Track): AlphaTexMetaDataNode {
         const node = Atnf.meta(
             'track',
@@ -3527,7 +3596,9 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                     'instrument',
                     Atnf.identValue(track.isPercussion ? 'percussion' : GeneralMidi.getName(track.playbackInfo.program))
                 ],
-                track.playbackInfo.bank > 0 ? ['bank', Atnf.numberValue(track.playbackInfo.bank)] : undefined
+                track.playbackInfo.bank > 0 ? ['bank', Atnf.numberValue(track.playbackInfo.bank)] : undefined,
+                // after instrument: "instrument percussion" sets the percussion channel
+                AlphaTex1LanguageHandler._buildMidiChannelProperty(track)
             ])
         );
 
@@ -3937,7 +4008,7 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                     Atnf.prop(properties, 'volume', Atnf.numberValue(automation.value));
                     break;
                 case AutomationType.Instrument:
-                    if (!beat.voice.bar.staff.isPercussion) {
+                    if (!AlphaTex1LanguageHandler._isImpliedPercussionInstrument(beat, automation)) {
                         Atnf.prop(properties, 'instrument', Atnf.identValue(GeneralMidi.getName(automation.value)));
                     }
                     break;
@@ -3965,6 +4036,10 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                     Atnf.ident(AlphaTex1EnumMappings.barreShapeReversed.get(beat.barreShape)!)
                 ])
             );
+        }
+
+        if (beat.isEmpty) {
+            Atnf.prop(properties, 'empty');
         }
 
         if (beat.slashed) {

@@ -239,6 +239,37 @@ export const track: MetadataTagDefinition = {
                 `
         },
         {
+            property: 'midiChannel',
+            snippet: 'midiChannel $1 $2$0',
+            shortDescription: 'Set the MIDI channels for this track.',
+            longDescription: `
+            Set the MIDI channels the track plays on: the primary channel, and the secondary channel which is used for effects like bends.
+
+            If not set, every track gets the next two channels, and percussion tracks channel 9.`,
+            signatures: [
+                {
+                    parameters: [
+                        {
+                            name: 'primary',
+                            shortDescription: 'The primary MIDI channel',
+                            parseMode: alphaTab.importer.alphaTex.ArgumentListParseTypesMode.Required,
+                            type: alphaTab.importer.alphaTex.AlphaTexNodeType.Number
+                        },
+                        {
+                            name: 'secondary',
+                            shortDescription: 'The secondary MIDI channel',
+                            parseMode: alphaTab.importer.alphaTex.ArgumentListParseTypesMode.Required,
+                            type: alphaTab.importer.alphaTex.AlphaTexNodeType.Number
+                        }
+                    ]
+                }
+            ],
+            examples: `
+                \\track { midiChannel 3 4 }
+                C4 D4 E4 F4
+                `
+        },
+        {
             property: 'multiBarRest',
             snippet: 'multiBarRest$0',
             shortDescription: 'Display multibar rests',

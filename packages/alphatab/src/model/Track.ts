@@ -183,11 +183,12 @@ export class Track {
                 this.shortName = this.shortName.substr(0, Track._shortNameMaxLength);
             }
         }
-        for(const s of this.staves){
+        // before the staves: the first beat takes its instrument from the program
+        if (this.staves.some(s => s.isPercussion)) {
+            this.playbackInfo.program = 0;
+        }
+        for (const s of this.staves) {
             s.finish(settings, sharedDataBag);
-            if(s.isPercussion){
-                this.playbackInfo.program = 0;
-            }
         }
     }
 

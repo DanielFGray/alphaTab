@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AlphaTexExporter } from '@coderline/alphatab/exporter/AlphaTexExporter';
 import { AlphaTexErrorWithDiagnostics } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
+import { AutomationType } from '@coderline/alphatab/model/Automation';
 import { DynamicValue } from '@coderline/alphatab/model/DynamicValue';
 import { StaffPlacement, SystemDisplay } from '@coderline/alphatab/model/ElementDisplay';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
@@ -331,5 +332,64 @@ describe('AlphaTexExporterTest', () => {
 
         const reimported = ScoreLoader.loadAlphaTex(exportAlphaTex(score));
         ComparisonHelpers.alphaTexExportRoundtripEqual('staff-display', reimported, score);
+    });
+
+    function reload(score: Score): Score {
+        return ScoreLoader.loadAlphaTex(exportAlphaTex(score));
+    }
+
+    const drums = '\\track "Drums" { instrument percussion } \\staff {score} \\articulation defaults ';
+
+    it('keeps-midi-channels', () => {
+        const score = ScoreLoader.loadAlphaTex('\\track "A" C4 \\track "B" C4');
+        score.tracks[1].playbackInfo.primaryChannel = 4;
+        score.tracks[1].playbackInfo.secondaryChannel = 5;
+
+        const actual = reload(score).tracks.map(t => [t.playbackInfo.primaryChannel, t.playbackInfo.secondaryChannel]);
+        expect(actual).toEqual([
+            [0, 1],
+            [4, 5]
+        ]);
+    });
+
+    it('keeps-empty-bars-at-the-end', () => {
+        const score = ScoreLoader.loadAlphaTex('C4 | r { empty } | r { empty }');
+        expect(score.masterBars.length).toBe(3);
+
+        expect(reload(score).masterBars.length).toBe(3);
+    });
+
+    it('keeps-changes-on-empty-beats', () => {
+        const score = ScoreLoader.loadAlphaTex('C4 | r { empty volume 4 } | C4');
+
+        const beat = reload(score).tracks[0].staves[0].bars[1].voices[0].beats[0];
+        expect(beat.isEmpty).toBe(true);
+        expect(beat.automations.map(a => [a.type, a.value])).toEqual([[AutomationType.Volume, 4]]);
+    });
+
+    it('keeps-instrument-changes-on-percussion-tracks', () => {
+        const score = ScoreLoader.loadAlphaTex(`${drums} "Kick (hit)".4 | "Kick (hit)".4 { instrument 24 }`);
+
+        const staff = reload(score).tracks[0].staves[0];
+        const instruments = staff.bars.map(bar =>
+            bar.voices[0].beats[0].automations.filter(a => a.type === AutomationType.Instrument).map(a => a.value)
+        );
+        expect(instruments).toEqual([[0], [24]]);
+    });
+
+    it('keeps-percussion-keys-without-an-articulation', () => {
+        const score = ScoreLoader.loadAlphaTex(`${drums} "Kick (hit)".4`);
+        score.tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0].percussionArticulation = 25;
+
+        const note = reload(score).tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0];
+        expect(note.percussionArticulation).toBe(25);
+    });
+
+    it('keeps-a-tempo-apart-from-a-following-percussion-note', () => {
+        const score = ScoreLoader.loadAlphaTex(`${drums} "Kick (hit)".4 | \\tempo (100) "Kick (hit)".4`);
+
+        const actual = reload(score);
+        expect(actual.masterBars[1].tempoAutomations.map(a => [a.value, a.text])).toEqual([[100, '']]);
+        expect(actual.tracks[0].staves[0].bars[1].voices[0].beats[0].notes.length).toBe(1);
     });
 });

@@ -87,6 +87,7 @@ import { rasg } from '@coderline/alphatab-alphatex//properties/beat/rasg';
 import { s } from '@coderline/alphatab-alphatex//properties/beat/s';
 import { sd } from '@coderline/alphatab-alphatex//properties/beat/sd';
 import { slashed } from '@coderline/alphatab-alphatex//properties/beat/slashed';
+import { empty } from '@coderline/alphatab-alphatex//properties/beat/empty';
 import { beatSpd } from '@coderline/alphatab-alphatex//properties/beat/spd';
 import { beatSpe } from '@coderline/alphatab-alphatex//properties/beat/spe';
 import { beatSph } from '@coderline/alphatab-alphatex//properties/beat/sph';
@@ -275,6 +276,7 @@ export const beatProperties = properties(
     beatSpu,
     beatSpe,
     slashed,
+    empty,
     ds,
     glpf,
     glpt,

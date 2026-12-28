@@ -1068,8 +1068,12 @@ export class PercussionMapper {
             }
         }
 
-        // unknown combination, should not happen, fallback to some default value (Snare hit)
-        return 'Snare (hit)';
+        // a MIDI key outside the known articulations, as GP3 to GP5 files can hold
+        return PercussionMapper.unnamedArticulationName(n.percussionArticulation);
+    }
+
+    public static unnamedArticulationName(key: number): string {
+        return `Unnamed ${key}`;
     }
 
     public static getArticulation(n: Note): InstrumentArticulation | null {

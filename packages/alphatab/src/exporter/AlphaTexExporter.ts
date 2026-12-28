@@ -538,9 +538,13 @@ export class AlphaTexExporter extends ScoreExporter {
             pipe: undefined
         };
 
-        if (!data.isEmpty) {
+        // placeholder beats are written for the changes they hold, and in an empty last bar which
+        // the importer would otherwise drop
+        const isDroppable = data.isEmpty && voiceIndex === 0 && data.index === data.staff.bars.length - 1;
+        const isWritten = isDroppable || data.voices[voiceIndex]?.beats.some(b => b.automations.length > 0);
+        if (!data.isEmpty || isWritten) {
             const voice = data.voices[voiceIndex];
-            if (voice.isEmpty) {
+            if (voice.isEmpty && !isWritten) {
                 bar.trailingComments = [
                     {
                         multiLine: false,

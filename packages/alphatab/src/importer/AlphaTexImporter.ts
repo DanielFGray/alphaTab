@@ -139,6 +139,10 @@ export class AlphaTexErrorWithDiagnostics extends AlphaTabError {
  */
 class AlphaTexImportState implements IAlphaTexImporterState {
     public trackChannel: number = 0;
+    /**
+     * The number of bars up to the last one which has beats written in it.
+     */
+    public writtenBarCount: number = 1;
     public score!: Score;
     public currentTrack?: Track;
     public currentStaff?: Staff;
@@ -292,7 +296,7 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
 
         ModelUtils.consolidate(this._state.score);
         this._state.score.finish(this.settings);
-        ModelUtils.trimEmptyBarsAtEnd(this._state.score);
+        ModelUtils.trimEmptyBarsAtEnd(this._state.score, this._state.writtenBarCount);
         this._state.score.rebuildRepeatGroups();
         this._state.score.applyFlatSyncPoints(this._state.syncPoints);
         for (const [track, lyrics] of this._state.lyrics) {
@@ -378,6 +382,9 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
 
     private _bar(node: AlphaTexBarNode, previousBarCompleted: boolean) {
         const bar = this._barMeta(node, previousBarCompleted);
+        if (node.beats.length > 0) {
+            this._state.writtenBarCount = Math.max(this._state.writtenBarCount, bar.index + 1);
+        }
 
         this._detectTuningForStaff(this._state.currentStaff!);
         this._handleTransposition(this._state.currentStaff!);
@@ -695,7 +702,10 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
                         }
                     }
 
-                    if (this._state.articulationUniqueIdToIndex.has(articulationValue)) {
+                    if (articulationValue.startsWith('.')) {
+                        // a bare MIDI key is stored as it is, not as an index into the track's articulations
+                        articulationIndex = Number(articulationValue.substring(1));
+                    } else if (this._state.articulationUniqueIdToIndex.has(articulationValue)) {
                         articulationIndex = this._state.articulationUniqueIdToIndex.get(articulationValue)!;
                     } else {
                         articulationIndex = this._state.currentTrack!.percussionArticulations.length;
