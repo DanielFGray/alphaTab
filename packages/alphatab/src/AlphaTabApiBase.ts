@@ -3740,7 +3740,9 @@ export class AlphaTabApiBase<TSettings> {
         this._beatVisibilityChecker.bounds = this.boundsLookup;
 
         this._currentBeat = null;
-        this._cursorUpdateTick(this._previousTick, false, 1, true, true);
+        // A render while the player is paused must not scroll the cursor into view: the reader
+        // may have the page where they want it. Only a playing player follows the cursor.
+        this._cursorUpdateTick(this._previousTick, false, 1, this.playerState === PlayerState.Playing, true);
         this._refreshSelectionHighlight();
 
         (this.postRenderFinished as EventEmitter).trigger();
