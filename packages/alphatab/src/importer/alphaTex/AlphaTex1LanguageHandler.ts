@@ -1236,6 +1236,8 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                     }
                     track.playbackInfo.primaryChannel = SynthConstants.PercussionChannel;
                     track.playbackInfo.secondaryChannel = SynthConstants.PercussionChannel;
+                    // as other importers leave a percussion track, so finishing it adds no second program
+                    track.playbackInfo.program = 0;
                 } else {
                     track.playbackInfo.program = GeneralMidi.getValue(instrumentName);
                 }

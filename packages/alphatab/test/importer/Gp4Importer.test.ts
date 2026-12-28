@@ -1,3 +1,4 @@
+import { AutomationType } from '@coderline/alphatab/model/Automation';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
@@ -22,6 +23,16 @@ describe('Gp4ImporterTest', () => {
         expect(score.masterBars.length).toBe(5);
         expect(score.tracks.length).toBe(1);
         expect(score.tracks[0].name).toBe('Track 1');
+    });
+
+    it('keeps-the-drum-kit-of-a-percussion-track', async () => {
+        const reader = await GpImporterTestHelper.prepareImporterWithFile('guitarpro4/fade-to-black.gp4');
+        const track = reader.readScore().tracks[9];
+
+        // the file's kit, which playback switches to from program 0 on the first beat
+        const automations = track.staves[0].bars[0].voices[0].beats[0].automations;
+        expect(automations.filter(a => a.type === AutomationType.Instrument).map(a => a.value)).toEqual([27]);
+        expect(track.playbackInfo.program).toBe(0);
     });
 
     it('notes', async () => {
