@@ -1845,7 +1845,10 @@ export class GpifParser {
                     whammyMiddle2.offset = this._toBendOffset(
                         GpifParser._parseFloatSafe(c.getAttribute('middleOffset2'), 0)
                     );
-                    beat.addWhammyBarPoint(whammyMiddle2);
+                    // written by alphaTab for a whammy whose one middle point fills both slots
+                    if (c.getAttribute('alphaTabMiddlePoints') !== '1') {
+                        beat.addWhammyBarPoint(whammyMiddle2);
+                    }
                     const whammyDestination: BendPoint = new BendPoint(0, 0);
                     whammyDestination.value = this._toBendValue(
                         GpifParser._parseFloatSafe(c.getAttribute('destinationValue'), 0)

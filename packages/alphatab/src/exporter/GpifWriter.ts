@@ -888,6 +888,10 @@ export class GpifWriter {
 
     private _writeStandardWhammy(parent: XmlNode, whammyBarPoints: BendPoint[]) {
         const whammyNode = parent.addElement('Whammy');
+        // the element always has two middle slots, which cannot tell one middle point from two equal ones
+        if (whammyBarPoints.length === 3) {
+            whammyNode.attributes.set('alphaTabMiddlePoints', '1');
+        }
         const whammyOrigin = whammyBarPoints[0];
         const whammyDestination = whammyBarPoints[whammyBarPoints.length - 1];
         let whammyMiddle1: BendPoint;
