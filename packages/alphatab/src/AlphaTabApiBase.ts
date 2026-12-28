@@ -94,6 +94,7 @@ import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
 import type { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
 import type { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
 import { Cursors } from '@coderline/alphatab/platform/Cursors';
+import type { BrowserMouseEventArgs } from '@coderline/alphatab/platform/javascript/BrowserMouseEventArgs';
 
 /**
  * @internal
@@ -2636,6 +2637,8 @@ export class AlphaTabApiBase<TSettings> {
     private _isNoteMouseDown: boolean = false;
     private _selectionStart?: SelectionInfo;
     private _selectionEnd?: SelectionInfo;
+    // The selection as it stood when the press began: a cancelled pointer restores it.
+    private _heldSelection?: [SelectionInfo | undefined, SelectionInfo | undefined];
 
     /**
      * This event is fired whenever a the user presses the mouse button on a beat.
@@ -3017,6 +3020,7 @@ export class AlphaTabApiBase<TSettings> {
             if (this.settings.player.enablePlaybackRangeSelection || this.settings.player.enableSeekToClick) {
                 e.preventDefault();
             }
+            this._heldSelection = [this._selectionStart, this._selectionEnd];
             this._isBeatMouseDown = false;
             this._isNoteMouseDown = false;
             const relX: number = e.getX(this.canvasElement);
@@ -3053,6 +3057,14 @@ export class AlphaTabApiBase<TSettings> {
         });
         this.canvasElement.mouseUp.on(e => {
             if (!this._isBeatMouseDown) {
+                return;
+            }
+            // The browser took the pointer for a scroll or zoom: that was no press, so nothing seeks or selects.
+            if ((e as BrowserMouseEventArgs).mouseEvent?.type === 'pointercancel') {
+                this._isBeatMouseDown = false;
+                this._isNoteMouseDown = false;
+                [this._selectionStart, this._selectionEnd] = this._heldSelection!;
+                this._cursorSelectRange(this._selectionStart, this._selectionEnd);
                 return;
             }
             if (this.settings.player.enablePlaybackRangeSelection || this.settings.player.enableSeekToClick) {

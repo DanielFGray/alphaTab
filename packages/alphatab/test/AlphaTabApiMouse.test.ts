@@ -18,9 +18,17 @@ class TestMouseEventArgs implements IMouseEventArgs {
 
     public readonly isLeftMouseButton: boolean = true;
 
-    public constructor(x: number, y: number) {
+    /**
+     * The browser event a real pointer press carries; absent for the plain
+     * mouse-args tests. Set to `pointercancel` to simulate a press the
+     * browser took away for a scroll or zoom.
+     */
+    public readonly mouseEvent?: { type: string };
+
+    public constructor(x: number, y: number, mouseEvent?: { type: string }) {
         this._x = x;
         this._y = y;
+        this.mouseEvent = mouseEvent;
     }
 
     public getX(_relativeTo: IContainer): number {
@@ -196,6 +204,31 @@ describe('AlphaTabApiMouseTests', () => {
         mouseMove(api, argsAtBeat(api, beats(api)[2]));
 
         expect(highlights.length).toBe(0);
+
+        api.destroy();
+    });
+
+    it('pointercancel-restores-the-selection-held-at-mousedown', async () => {
+        const api = await createApi();
+        const b = beats(api);
+
+        // drag-select a range so the api holds a playback range
+        mouseDown(api, argsAtBeat(api, b[0]));
+        mouseMove(api, argsAtBeat(api, b[2]));
+        mouseUp(api, argsAtBeat(api, b[2]));
+        const range = api.playbackRange;
+        expect(range).not.toBeNull();
+
+        // a new press whose pointer the browser takes for a scroll: that was
+        // no press, so the held selection comes back and nothing is reset
+        mouseDown(api, argsAtBeat(api, b[1]));
+        const highlights = trackHighlights(api);
+        mouseUp(api, new TestMouseEventArgs(0, 0, { type: 'pointercancel' }));
+
+        expect(api.playbackRange).toBe(range);
+        expect(highlights.length).toBe(1);
+        expect(highlights[0].startBeat).toBe(b[0]);
+        expect(highlights[0].endBeat).toBe(b[2]);
 
         api.destroy();
     });
