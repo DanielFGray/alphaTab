@@ -193,8 +193,8 @@ export class Gp3To5Importer extends ScoreImporter {
         this.readBars();
 
         // To be more in line with the GP7 structure we create an
-        // initial tempo automation on the first masterbar
-        if (this._score.masterBars.length > 0) {
+        // initial tempo automation on the first masterbar, unless the song tempo already gave it one
+        if (this._score.masterBars.length > 0 && this._score.masterBars[0].tempoAutomations.length === 0) {
             const automation = Automation.buildTempoAutomation(false, 0, this._score.tempo, 2);
             automation.text = this._score.tempoLabel;
             this._score.masterBars[0].tempoAutomations.push(automation);
@@ -202,6 +202,7 @@ export class Gp3To5Importer extends ScoreImporter {
 
         ModelUtils.consolidate(this._score);
         this._score.finish(this.settings);
+        this._dropOverriddenTempos();
         if (this._lyrics && this._lyricsTrack >= 0) {
             this._score.tracks[this._lyricsTrack].applyLyrics(this._lyrics);
         }
@@ -226,6 +227,19 @@ export class Gp3To5Importer extends ScoreImporter {
             this._directionLookup.set(directionIndex, directionsList);
         }
         directionsList.push(direction);
+    }
+
+    /**
+     * Of several tempos at one position only the last one is heard, so only that one is kept.
+     * The positions are known once the score is finished.
+     */
+    private _dropOverriddenTempos() {
+        for (const masterBar of this._score.masterBars) {
+            const tempos = masterBar.tempoAutomations;
+            masterBar.tempoAutomations = tempos.filter(
+                (a, i) => !tempos.slice(i + 1).some(later => later.ratioPosition === a.ratioPosition)
+            );
+        }
     }
 
     public readVersion(): void {

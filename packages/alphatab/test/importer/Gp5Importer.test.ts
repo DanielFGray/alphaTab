@@ -19,6 +19,13 @@ import { GpImporterTestHelper } from 'test/importer/GpImporterTestHelper';
 import { describe, expect, it } from 'vitest';
 
 describe('Gp5ImporterTest', () => {
+    it('one-initial-tempo', async () => {
+        const reader = await GpImporterTestHelper.prepareImporterWithFile('guitarpro5/canon.gp5');
+        const score: Score = reader.readScore();
+
+        expect(score.masterBars[0].tempoAutomations.length).toBe(1);
+    });
+
     it('score-info', async () => {
         const reader = await GpImporterTestHelper.prepareImporterWithFile('guitarpro5/score-info.gp5');
         const score: Score = reader.readScore();
