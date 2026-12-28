@@ -18,6 +18,18 @@ export interface IHtmlElementContainer extends IContainer{
 }
 
 /**
+ * The event names a press listens on, when pointer events are available and otherwise.
+ * @target web
+ * @internal
+ */
+interface PressEventNames {
+    down: 'pointerdown' | 'mousedown';
+    move: 'pointermove' | 'mousemove';
+    up: 'pointerup' | 'mouseup';
+    cancel: 'pointercancel' | null;
+}
+
+/**
  * @target web
  * @internal
  */
@@ -116,6 +128,11 @@ export class HtmlElementContainer implements IHtmlElementContainer {
      */
     private _pressDocument: Document | null = null;
     /**
+     * The pointer that started the active press, if it was started by a pointer event.
+     * Mouse events have no pointer id, and a press then belongs to `undefined`.
+     */
+    private _pressPointerId: number | undefined = undefined;
+    /**
      * The last event handled by the document listeners. The same event reaches the element listeners afterwards
      * and must not be reported twice.
      */
@@ -133,36 +150,76 @@ export class HtmlElementContainer implements IHtmlElementContainer {
         };
     }
 
+    /**
+     * Pointer events where the browser has them, so a pen or finger press counts like a mouse press.
+     * A press belongs to the pointer that started it: moves, releases and cancels from any other
+     * pointer are ignored, so a mouse moving over the page cannot end a touch drag. Mouse events
+     * have no pointer id, and the press then belongs to `undefined`, which matches the mouse
+     * events that follow.
+     */
+    private static get _pressEvents(): PressEventNames {
+        return typeof globalThis.PointerEvent !== 'undefined'
+            ? {
+                  down: 'pointerdown',
+                  move: 'pointermove',
+                  up: 'pointerup',
+                  cancel: 'pointercancel'
+              }
+            : {
+                  down: 'mousedown',
+                  move: 'mousemove',
+                  up: 'mouseup',
+                  cancel: null
+              };
+    }
+
     private _attachMouseListeners() {
         if (this._mouseListenersAttached) {
             return;
         }
         this._mouseListenersAttached = true;
-        this.element.addEventListener('mousedown', this._onElementMouseDown, true);
-        this.element.addEventListener('mousemove', this._onElementMouseMove, true);
-        this.element.addEventListener('mouseup', this._onElementMouseUp, true);
+        const events = HtmlElementContainer._pressEvents;
+        this.element.addEventListener(events.down, this._onElementMouseDown, true);
+        this.element.addEventListener(events.move, this._onElementMouseMove, true);
+        this.element.addEventListener(events.up, this._onElementMouseUp, true);
+        if (events.cancel) {
+            this.element.addEventListener(events.cancel, this._onElementMouseUp, true);
+        }
     }
 
-    private _onElementMouseDown = (e: MouseEvent) => {
+    private _onElementMouseDown = (e: PointerEvent | MouseEvent) => {
+        if (e instanceof PointerEvent && !e.isPrimary) {
+            return;
+        }
         if (e.button === 0) {
-            this._beginPress();
+            this._beginPress(e);
         }
         this._mouseDown.trigger(new BrowserMouseEventArgs(e));
     };
 
-    private _onElementMouseMove = (e: MouseEvent) => {
+    private _onElementMouseMove = (e: PointerEvent | MouseEvent) => {
+        if (e instanceof PointerEvent && !e.isPrimary) {
+            return;
+        }
         if (!this._pressDocument && e !== this._pressHandledEvent) {
             this._mouseMove.trigger(new BrowserMouseEventArgs(e));
         }
     };
 
-    private _onElementMouseUp = (e: MouseEvent) => {
+    private _onElementMouseUp = (e: PointerEvent | MouseEvent) => {
+        if (e instanceof PointerEvent && !e.isPrimary) {
+            return;
+        }
         if (!this._pressDocument && e !== this._pressHandledEvent) {
             this._mouseUp.trigger(new BrowserMouseEventArgs(e));
         }
     };
 
-    private _onPressMouseMove = (e: MouseEvent) => {
+    private _onPressMouseMove = (e: PointerEvent | MouseEvent) => {
+        const pointerId = e instanceof PointerEvent ? e.pointerId : undefined;
+        if (pointerId !== this._pressPointerId) {
+            return;
+        }
         this._pressHandledEvent = e;
         if ((e.buttons & 1) === 0) {
             // the release happened where this document could not observe it (e.g. outside the browser window)
@@ -173,22 +230,40 @@ export class HtmlElementContainer implements IHtmlElementContainer {
         this._mouseMove.trigger(new BrowserMouseEventArgs(e));
     };
 
-    private _onPressMouseUp = (e: MouseEvent) => {
+    private _onPressMouseUp = (e: PointerEvent | MouseEvent) => {
+        const pointerId = e instanceof PointerEvent ? e.pointerId : undefined;
+        if (pointerId !== this._pressPointerId) {
+            return;
+        }
         this._pressHandledEvent = e;
-        if (e.button === 0) {
+        // A cancelled pointer reports button -1, so it must end the press on its own.
+        if (e.button === 0 || e.type === 'pointercancel') {
             this._endPress();
         }
         this._mouseUp.trigger(new BrowserMouseEventArgs(e));
     };
 
-    private _beginPress() {
+    private _beginPress(e: PointerEvent | MouseEvent) {
         if (this._pressDocument) {
             return;
         }
         const doc = this.element.ownerDocument;
         this._pressDocument = doc;
-        doc.addEventListener('mousemove', this._onPressMouseMove, true);
-        doc.addEventListener('mouseup', this._onPressMouseUp, true);
+        this._pressPointerId = e instanceof PointerEvent ? e.pointerId : undefined;
+        // Capture keeps the pointer's events on this element while a drag leaves it.
+        if (this._pressPointerId !== undefined && typeof this.element.setPointerCapture === 'function') {
+            try {
+                this.element.setPointerCapture(this._pressPointerId);
+            } catch {
+                // capture is a best effort: a denied capture still leaves the document listeners in place
+            }
+        }
+        const events = HtmlElementContainer._pressEvents;
+        doc.addEventListener(events.move, this._onPressMouseMove, true);
+        doc.addEventListener(events.up, this._onPressMouseUp, true);
+        if (events.cancel) {
+            doc.addEventListener(events.cancel, this._onPressMouseUp, true);
+        }
     }
 
     private _endPress() {
@@ -197,8 +272,21 @@ export class HtmlElementContainer implements IHtmlElementContainer {
             return;
         }
         this._pressDocument = null;
-        doc.removeEventListener('mousemove', this._onPressMouseMove, true);
-        doc.removeEventListener('mouseup', this._onPressMouseUp, true);
+        const pointerId = this._pressPointerId;
+        this._pressPointerId = undefined;
+        if (
+            pointerId !== undefined &&
+            typeof this.element.hasPointerCapture === 'function' &&
+            this.element.hasPointerCapture(pointerId)
+        ) {
+            this.element.releasePointerCapture(pointerId);
+        }
+        const events = HtmlElementContainer._pressEvents;
+        doc.removeEventListener(events.move, this._onPressMouseMove, true);
+        doc.removeEventListener(events.up, this._onPressMouseUp, true);
+        if (events.cancel) {
+            doc.removeEventListener(events.cancel, this._onPressMouseUp, true);
+        }
     }
 
     public stopAnimation(): void {
