@@ -1651,6 +1651,10 @@ export class Gp3To5Importer extends ScoreImporter {
         const knownArticulation = PercussionMapper.getArticulationById(midi);
         if (knownArticulation !== null) {
             note.percussionArticulation = staff.track.getOrRegisterPercussionArticulation(knownArticulation);
+        } else {
+            // a drum key outside the map keeps its raw midi id as the articulation, so the note
+            // still sounds as the instrument Guitar Pro meant instead of dropping to a default
+            note.percussionArticulation = midi;
         }
         note.fret = Number.NaN;
     }
