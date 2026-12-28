@@ -154,6 +154,51 @@ describe('Gp7ExporterTest', () => {
         ComparisonHelpers.expectJsonEqual(expectedJson, actualJson, '<alphatex>', null);
     });
 
+    function reload(score: Score): Score {
+        return prepareImporterWithBytes(exportGp7(score)).readScore();
+    }
+
+    it('keeps-fractional-tempos', () => {
+        const score = ScoreLoader.loadAlphaTex(`\\tempo 111.341 . C4.1 | \\tempo 220.694 C4.1`);
+
+        const actual = reload(score);
+
+        expect(actual.tempo).toBe(111.341);
+        expect(actual.masterBars[1].tempoAutomations[0].value).toBe(220.694);
+    });
+
+    it('keeps-ties-of-percussion-notes-on-a-string', () => {
+        // GP6 files place drum notes on a string; the tie joins the notes of one string
+        const score = ScoreLoader.loadAlphaTex(`
+            \\track "Drums" { instrument percussion }
+            \\articulation defaults
+            "Kick (hit)".4 ("Snare (hit)" "Kick (hit)").4
+        `);
+        const beats = score.tracks[0].staves[0].bars[0].voices[0].beats;
+        beats[0].notes[0].string = 1;
+        beats[1].notes[0].string = 2;
+        beats[1].notes[1].string = 1;
+        beats[1].notes[1].isTieDestination = true;
+        // rebuilt from data, so the beats index their notes by the strings set above
+        const drums = JsonConverter.jsObjectToScore(JsonConverter.scoreToJsObject(score));
+
+        const actual = reload(drums).tracks[0].staves[0].bars[0].voices[0].beats;
+
+        expect(actual[1].notes[1].tieOrigin).toBe(actual[0].notes[0]);
+    });
+
+    it('keeps-a-whammy-with-one-middle-point', () => {
+        const score = ScoreLoader.loadAlphaTex(`3.3.1 { tbe custom (0 0 30 -12 60 -12) }`);
+
+        const points = reload(score).tracks[0].staves[0].bars[0].voices[0].beats[0].whammyBarPoints!;
+
+        expect(points.map(p => [p.offset, p.value])).toEqual([
+            [0, 0],
+            [30, -12],
+            [60, -12]
+        ]);
+    });
+
     it('score-systems-layout-as-text', () => {
         const score = ScoreLoader.loadAlphaTex(`
             \\defaultSystemsLayout 2
