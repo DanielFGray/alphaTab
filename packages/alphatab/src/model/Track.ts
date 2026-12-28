@@ -201,8 +201,14 @@ export class Track {
             if (lyric.startBar >= 0 && lyric.startBar < staff.bars.length) {
                 let beat: Beat | null = staff.bars[lyric.startBar].voices[0].beats[0];
                 for (let ci: number = 0; ci < lyric.chunks.length && beat; ci++) {
-                    // skip rests and empty beats
-                    while (beat && (beat.isEmpty || beat.isRest)) {
+                    // skip rests, empty beats and beats that only receive a tie: a syllable belongs
+                    // on the note that starts the sound, not on its tied continuation
+                    while (
+                        beat &&
+                        (beat.isEmpty ||
+                            beat.isRest ||
+                            (beat.notes.length > 0 && beat.notes.every(n => n.isTieDestination)))
+                    ) {
                         beat = beat.nextBeat;
                     }
                     // mismatch between chunks and beats might lead to missing beats
