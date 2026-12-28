@@ -2,6 +2,7 @@ import type { Bar } from '@coderline/alphatab/model/Bar';
 import type { BeatBounds } from '@coderline/alphatab/rendering/utils/BeatBounds';
 import type { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 import type { MasterBarBounds } from '@coderline/alphatab/rendering/utils/MasterBarBounds';
+import { StaffLines } from '@coderline/alphatab/rendering/utils/StaffLines';
 
 /**
  * Represents the boundaries of a single bar.
@@ -27,6 +28,11 @@ export class BarBounds {
      * Gets or sets the bar related to this boundaries.
      */
     public bar!: Bar;
+
+    /**
+     * Gets or sets the staff lines of this bar.
+     */
+    public staffLines: StaffLines = new StaffLines();
 
     /**
      * Gets or sets a list of the beats contained in this lookup.
@@ -66,6 +72,7 @@ export class BarBounds {
     public finish(scale: number = 1): void {
         this.realBounds.scaleWith(scale);
         this.visualBounds.scaleWith(scale);
+        this.staffLines.scaleWith(scale);
 
         this.sortBeats();
         for (const b of this.beats) {

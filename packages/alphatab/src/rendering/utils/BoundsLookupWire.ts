@@ -6,6 +6,7 @@ import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 import { BoundsLookup } from '@coderline/alphatab/rendering/utils/BoundsLookup';
 import { MasterBarBounds } from '@coderline/alphatab/rendering/utils/MasterBarBounds';
 import { NoteBounds } from '@coderline/alphatab/rendering/utils/NoteBounds';
+import { StaffLines } from '@coderline/alphatab/rendering/utils/StaffLines';
 import { StaffSystemBounds } from '@coderline/alphatab/rendering/utils/StaffSystemBounds';
 
 /**
@@ -17,7 +18,8 @@ import { StaffSystemBounds } from '@coderline/alphatab/rendering/utils/StaffSyst
  * ```
  * system    := blockLength, visual, real, masterBarCount, masterBar*
  * masterBar := index, isFirstOfLine, lineAligned, visual, real, barCount, bar*
- * bar       := trackIndex, staffIndex, barIndex, visual, real, beatCount, beat*
+ * bar       := trackIndex, staffIndex, barIndex, visual, real, staffLines, beatCount, beat*
+ * staffLines:= notation, firstLineY, lineSpacing, lineCount
  * beat      := trackIndex, staffIndex, barIndex, voiceIndex, beatIndex, onNotesX, visual, real,
  *              noteCount (-1 without note bounds), note*
  * note      := noteIndex, noteHead
@@ -27,9 +29,12 @@ import { StaffSystemBounds } from '@coderline/alphatab/rendering/utils/StaffSyst
  * @internal
  */
 export class BoundsLookupWire {
+    /** The notations of {@link StaffLines}, written as their position in this list. */
+    private static readonly _notations = ['score', 'tab', 'slash', 'numbered'];
+
     public static readonly systemSize = 10;
     public static readonly masterBarSize = 15;
-    public static readonly barSize = 12;
+    public static readonly barSize = 16;
     public static readonly beatSize = 15;
     public static readonly noteSize = 5;
 
@@ -55,6 +60,7 @@ export class BoundsLookupWire {
                     data[i++] = bar.bar.index;
                     i = BoundsLookupWire._writeBounds(data, i, bar.visualBounds);
                     i = BoundsLookupWire._writeBounds(data, i, bar.realBounds);
+                    i = BoundsLookupWire.writeStaffLines(data, i, bar.staffLines);
                     data[i++] = bar.beats.length;
                     for (const beat of bar.beats) {
                         const model = beat.beat;
@@ -112,7 +118,13 @@ export class BoundsLookupWire {
                     bar.bar = tracks[data[i]].staves[data[i + 1]].bars[data[i + 2]];
                     bar.visualBounds = BoundsLookupWire._readBounds(data, i + 3);
                     bar.realBounds = BoundsLookupWire._readBounds(data, i + 7);
-                    i += 11;
+                    bar.staffLines = new StaffLines(
+                        BoundsLookupWire._notations[data[i + 11]],
+                        data[i + 12],
+                        data[i + 13],
+                        data[i + 14]
+                    );
+                    i += 15;
                     masterBar.addBar(bar);
                     const beatCount = data[i++];
                     for (let k = 0; k < beatCount; k++) {
@@ -162,6 +174,14 @@ export class BoundsLookupWire {
             }
         }
         return length;
+    }
+
+    public static writeStaffLines(data: Float64Array, i: number, lines: StaffLines): number {
+        data[i] = BoundsLookupWire._notations.indexOf(lines.notation);
+        data[i + 1] = lines.firstLineY;
+        data[i + 2] = lines.lineSpacing;
+        data[i + 3] = lines.lineCount;
+        return i + 4;
     }
 
     private static _writeBounds(data: Float64Array, i: number, bounds: Bounds): number {

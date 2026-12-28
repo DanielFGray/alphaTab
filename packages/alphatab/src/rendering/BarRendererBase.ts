@@ -32,6 +32,7 @@ import { BarHelpers } from '@coderline/alphatab/rendering/utils/BarHelpers';
 import type { BeamingHelper } from '@coderline/alphatab/rendering/utils/BeamingHelper';
 import { ElementStyleHelper } from '@coderline/alphatab/rendering/utils/ElementStyleHelper';
 import type { Settings } from '@coderline/alphatab/Settings';
+import { StaffLines } from '@coderline/alphatab/rendering/utils/StaffLines';
 
 /**
  * Lists the different position modes for {@link BarRendererBase.getNoteY}
@@ -1131,9 +1132,25 @@ export class BarRendererBase {
         const scale = this.settings.display.scale;
         const x = cx + this.x;
         const y = cy + this.y;
-        writer.addBar(this.bar, x * scale, y * scale, this.width * scale, this.height * scale);
+        writer.addBar(
+            this.bar,
+            x * scale,
+            y * scale,
+            this.width * scale,
+            this.height * scale,
+            this.getStaffLines(y, scale)
+        );
         this.voiceContainer.buildBoundingsLookup(writer, x, y);
         writer.endBar();
+    }
+
+    /**
+     * The staff lines of this bar for the bounds lookup.
+     * @param y The unscaled y-position of this renderer within the score.
+     * A renderer without staff lines has none.
+     */
+    protected getStaffLines(_y: number, _scale: number): StaffLines {
+        return new StaffLines();
     }
 
     protected addPostBeatGlyph(g: Glyph): void {

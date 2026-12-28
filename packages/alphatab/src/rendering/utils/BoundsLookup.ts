@@ -7,6 +7,7 @@ import { BeatBounds } from '@coderline/alphatab/rendering/utils/BeatBounds';
 import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 import { MasterBarBounds } from '@coderline/alphatab/rendering/utils/MasterBarBounds';
 import { NoteBounds } from '@coderline/alphatab/rendering/utils/NoteBounds';
+import { StaffLines } from '@coderline/alphatab/rendering/utils/StaffLines';
 import { StaffSystemBounds } from '@coderline/alphatab/rendering/utils/StaffSystemBounds';
 
 /**
@@ -40,6 +41,12 @@ export class BoundsLookup {
                     b.set('barIndex', bar.bar.index);
                     b.set('staffIndex', bar.bar.staff.index);
                     b.set('trackIndex', bar.bar.staff.track.index);
+                    const lines = new Map<string, unknown>();
+                    lines.set('notation', bar.staffLines.notation);
+                    lines.set('firstLineY', bar.staffLines.firstLineY);
+                    lines.set('lineSpacing', bar.staffLines.lineSpacing);
+                    lines.set('lineCount', bar.staffLines.lineCount);
+                    b.set('staffLines', lines);
                     const bBeats: Map<string, unknown>[] = [];
                     b.set('beats', bBeats);
                     for (const beat of bar.beats) {
@@ -104,6 +111,16 @@ export class BoundsLookup {
                             score.tracks[bar.get('trackIndex') as number].staves[bar.get('staffIndex') as number].bars[
                                 bar.get('barIndex') as number
                             ];
+                    }
+                    // absent in JSON written by older versions
+                    if (bar.has('staffLines')) {
+                        const lines = bar.get('staffLines') as Map<string, unknown>;
+                        b.staffLines = new StaffLines(
+                            lines.get('notation') as string,
+                            lines.get('firstLineY') as number,
+                            lines.get('lineSpacing') as number,
+                            lines.get('lineCount') as number
+                        );
                     }
                     mb.addBar(b);
                     for (const beat of bar.get('beats') as Map<string, unknown>[]) {

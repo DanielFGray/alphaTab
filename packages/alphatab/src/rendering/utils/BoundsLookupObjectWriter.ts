@@ -10,6 +10,7 @@ import type { IBoundsLookupWriter } from '@coderline/alphatab/rendering/utils/IB
 import { MasterBarBounds } from '@coderline/alphatab/rendering/utils/MasterBarBounds';
 import { NoteBounds } from '@coderline/alphatab/rendering/utils/NoteBounds';
 import { StaffSystemBounds } from '@coderline/alphatab/rendering/utils/StaffSystemBounds';
+import type { StaffLines } from '@coderline/alphatab/rendering/utils/StaffLines';
 
 /**
  * Writes the bounds into {@link ScoreRenderer.boundsLookup}.
@@ -91,9 +92,10 @@ export class BoundsLookupObjectWriter implements IBoundsLookupWriter {
         this._masterBar = masterBar;
     }
 
-    public addBar(bar: Bar, x: number, y: number, w: number, h: number): void {
+    public addBar(bar: Bar, x: number, y: number, w: number, h: number, staffLines: StaffLines): void {
         const barBounds = new BarBounds();
         barBounds.bar = bar;
+        barBounds.staffLines = staffLines;
         barBounds.visualBounds = new Bounds(x, y, w, h);
         barBounds.realBounds = new Bounds(x, y, w, h);
         this._masterBar!.addBar(barBounds);

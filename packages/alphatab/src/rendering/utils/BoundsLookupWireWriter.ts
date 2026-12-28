@@ -4,6 +4,7 @@ import type { Beat } from '@coderline/alphatab/model/Beat';
 import type { Note } from '@coderline/alphatab/model/Note';
 import { BoundsLookupWire } from '@coderline/alphatab/rendering/utils/BoundsLookupWire';
 import type { IBoundsLookupWriter } from '@coderline/alphatab/rendering/utils/IBoundsLookupWriter';
+import type { StaffLines } from '@coderline/alphatab/rendering/utils/StaffLines';
 
 /**
  * Writes the bounds directly in the {@link BoundsLookupWire} format, without creating a {@link BoundsLookup}.
@@ -148,7 +149,7 @@ export class BoundsLookupWireWriter implements IBoundsLookupWriter {
         this._masterBar = m;
     }
 
-    public addBar(bar: Bar, x: number, y: number, w: number, h: number): void {
+    public addBar(bar: Bar, x: number, y: number, w: number, h: number, staffLines: StaffLines): void {
         const b = this._barCount++;
         const m = this._masterBar;
         if (this._masterBarLastBar[m] === -1) {
@@ -173,6 +174,7 @@ export class BoundsLookupWireWriter implements IBoundsLookupWriter {
         data[i++] = y;
         data[i++] = w;
         data[i++] = h;
+        i = BoundsLookupWire.writeStaffLines(data, i, staffLines);
         data[i++] = 0;
         this._barsLength = i;
         this._bar = b;
@@ -185,7 +187,7 @@ export class BoundsLookupWireWriter implements IBoundsLookupWriter {
         this._beatStarts[this._beatCount++] = i;
         this._beat = i;
         const data = this._ensureBars(i + BoundsLookupWire.beatSize);
-        data[barStart + 11]++;
+        data[barStart + BoundsLookupWire.barSize - 1]++;
         const barY = data[barStart + 4];
         const barH = data[barStart + 6];
         const voice = beat.voice;

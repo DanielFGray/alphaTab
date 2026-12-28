@@ -99,6 +99,8 @@ describe('BoundsLookupWire', () => {
                     out.push(bar.bar, bar.masterBarBounds === masterBar, bar.beats.length);
                     pushBounds(out, bar.visualBounds);
                     pushBounds(out, bar.realBounds);
+                    const lines = bar.staffLines;
+                    out.push(lines.notation, lines.firstLineY, lines.lineSpacing, lines.lineCount);
                     for (const beat of bar.beats) {
                         const registered = lookup.findBeats(beat.beat)!;
                         out.push(
@@ -136,6 +138,7 @@ describe('BoundsLookupWire', () => {
                     covered.add('master bar not first of line');
                 }
                 for (const bar of masterBar.bars) {
+                    covered.add(`${bar.staffLines.notation} lines`);
                     if (bar.bar.staff.track.index > 0) {
                         covered.add('track index');
                     }
@@ -203,7 +206,11 @@ describe('BoundsLookupWire', () => {
                 'beat without note bounds',
                 'master bar not first of line',
                 'multi-bar rest',
+                'numbered lines',
+                'score lines',
                 'several systems',
+                'slash lines',
+                'tab lines',
                 'staff index',
                 'track index',
                 'voice index'

@@ -24,6 +24,7 @@ import type { HeaderKey } from '@coderline/alphatab/rendering/staves/HeaderProfi
 import { StaffDisplayResolver } from '@coderline/alphatab/rendering/staves/StaffDisplayResolver';
 import { ElementStyleHelper } from '@coderline/alphatab/rendering/utils/ElementStyleHelper';
 import { ScrambledPath } from '@coderline/alphatab/rendering/utils/ScrambledPath';
+import { StaffLines } from '@coderline/alphatab/rendering/utils/StaffLines';
 
 /**
  * Vertical envelope of a {@link BeamingHelper}'s beam/flag/tuplet-bracket
@@ -98,6 +99,15 @@ export abstract class LineBarRenderer extends BarRendererBase {
         this.updateFirstLineY();
         this.tupletSize = this.smuflMetrics.glyphHeights.get(MusicFontSymbol.Tuplet0)!;
         super.doLayout();
+    }
+
+    protected override getStaffLines(y: number, scale: number): StaffLines {
+        return new StaffLines(
+            this.staff!.staffId,
+            (y + this.getLineY(0)) * scale,
+            this.lineOffset * scale,
+            this.drawnLineCount
+        );
     }
 
     public getLineY(line: number) {

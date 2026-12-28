@@ -1,6 +1,7 @@
 import type { Bar } from '@coderline/alphatab/model/Bar';
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import type { Note } from '@coderline/alphatab/model/Note';
+import type { StaffLines } from '@coderline/alphatab/rendering/utils/StaffLines';
 
 /**
  * The sink the layout writes the bounds of a render into. All positions and sizes are already scaled.
@@ -64,7 +65,7 @@ export interface IBoundsLookupWriter {
     /**
      * Adds a bar to the current master bar; its visual and real bounds are the same.
      */
-    addBar(bar: Bar, x: number, y: number, w: number, h: number): void;
+    addBar(bar: Bar, x: number, y: number, w: number, h: number, staffLines: StaffLines): void;
 
     /**
      * Adds a beat to the current bar; its bounds span the bar vertically.
