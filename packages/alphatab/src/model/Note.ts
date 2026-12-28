@@ -1135,13 +1135,15 @@ export class Note {
             previousBeat &&
             previousBeat.voice.bar.index >= note.beat.voice.bar.index - Note._maxOffsetForSameLineSearch
         ) {
-            if (note.isStringed) {
+            // percussion notes sit on a string too, but carry no fret
+            if (note.isStringed || (note.isPercussion && !Number.isNaN(note.string))) {
                 const noteOnString: Note | null = previousBeat.getNoteOnString(note.string);
                 if (noteOnString) {
                     return noteOnString;
                 }
             } else {
-                if (Number.isNaN(note.octave) && Number.isNaN(note.tone)) {
+                // percussion notes carry no octave/tone but their real value names the instrument
+                if (!note.isPercussion && Number.isNaN(note.octave) && Number.isNaN(note.tone)) {
                     // if the note has no value (e.g. alphaTex dash tie), we try to find a matching
                     // note on the previous beat by index.
                     if (note.index < previousBeat.notes.length) {
