@@ -31,6 +31,10 @@ export class ZipReader {
 
     private _readEntry(): ZipEntry | null {
         const readable: IReadable = this._readable;
+        // too short for another entry signature
+        if (readable.length - readable.position < 4) {
+            return null;
+        }
         const h: number = IOHelper.readInt32LE(readable);
         if (h !== ZipEntry.LocalFileHeaderSignature) {
             return null;

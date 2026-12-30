@@ -244,6 +244,11 @@ export class Gp3To5Importer extends ScoreImporter {
     }
 
     public readVersion(): void {
+        // the version field is a length byte and 30 bytes of text: shorter data is no Guitar Pro 3-5 file,
+        // and only an UnsupportedFormatError lets the ScoreLoader try the next importer
+        if (this.data.length - this.data.position < 31) {
+            throw new UnsupportedFormatError('Unsupported format');
+        }
         let version: string = GpBinaryHelpers.gpReadStringByteLength(this.data, 30, this._stringEncoding);
         if (!version.startsWith(Gp3To5Importer._versionString)) {
             throw new UnsupportedFormatError('Unsupported format');

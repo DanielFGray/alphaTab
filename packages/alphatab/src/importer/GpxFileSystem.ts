@@ -55,6 +55,10 @@ export class GpxFileSystem {
      * @returns
      */
     public load(s: IReadable): void {
+        // too short for the 4 byte header
+        if (s.length - s.position < 4) {
+            throw new UnsupportedFormatError('Unsupported format');
+        }
         const src: BitReader = new BitReader(s);
         this._readBlock(src);
     }
