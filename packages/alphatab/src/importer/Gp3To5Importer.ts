@@ -1,7 +1,8 @@
+import { FormatError } from '@coderline/alphatab/FormatError';
 import { ScoreImporter } from '@coderline/alphatab/importer/ScoreImporter';
 import { UnsupportedFormatError } from '@coderline/alphatab/importer/UnsupportedFormatError';
 import { IOHelper } from '@coderline/alphatab/io/IOHelper';
-import { type IReadable, OverflowError } from '@coderline/alphatab/io/IReadable';
+import { EndOfReaderError, type IReadable, OverflowError } from '@coderline/alphatab/io/IReadable';
 import type { IWriteable } from '@coderline/alphatab/io/IWriteable';
 import { Logger } from '@coderline/alphatab/Logger';
 import { GeneralMidi } from '@coderline/alphatab/midi/GeneralMidi';
@@ -788,7 +789,16 @@ export class Gp3To5Importer extends ScoreImporter {
     public readBars(): void {
         for (let i: number = 0; i < this._barCount; i++) {
             for (let t: number = 0; t < this._trackCount; t++) {
-                this.readBar(this._score.tracks[t]);
+                try {
+                    this.readBar(this._score.tracks[t]);
+                } catch (e) {
+                    if (e instanceof EndOfReaderError) {
+                        throw new EndOfReaderError(
+                            `The file is damaged: it ends inside bar ${i + 1} of ${this._barCount}, track ${t + 1}`
+                        );
+                    }
+                    throw e;
+                }
             }
         }
     }
@@ -823,6 +833,12 @@ export class Gp3To5Importer extends ScoreImporter {
         }
         for (let v: number = 0; v < voiceCount; v++) {
             this.readVoice(track, newBar);
+        }
+        // Guitar Pro stores at least one beat per bar. A zero-filled stretch of a file reads as bars without any.
+        if (newBar.voices.length === 0) {
+            throw new FormatError(
+                `The file is damaged: bar ${newBar.index + 1} of ${this._barCount}, track ${track.index + 1} holds no beats`
+            );
         }
     }
 

@@ -53,8 +53,8 @@ export interface IReadable {
  * @public
  */
 export class EndOfReaderError extends AlphaTabError {
-    public constructor() {
-        super(AlphaTabErrorType.Format, 'Unexpected end of data within reader');
+    public constructor(message: string = 'Unexpected end of data within reader') {
+        super(AlphaTabErrorType.Format, message);
     }
 }
 

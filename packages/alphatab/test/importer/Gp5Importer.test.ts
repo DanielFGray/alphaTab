@@ -733,6 +733,24 @@ describe('Gp5ImporterTest', () => {
 
             expect(() => importer.readScore()).toThrow(EndOfReaderError);
         });
+
+        // healthy.gp5 has 3 bars on 1 track; bar 2 starts at byte 1570 and the last 6 bytes are one empty beat.
+        it('names the bar a shortened file ends in', async () => {
+            const buffer = await TestPlatform.loadFile(`test-data/corrupt/healthy.gp5`);
+
+            const importer = GpImporterTestHelper.prepareImporterWithBytes(buffer.slice(0, -6), new Settings());
+
+            expect(() => importer.readScore()).toThrow('damaged: it ends inside bar 3 of 3, track 1');
+        });
+
+        it('names the first bar of a zero-filled tail', async () => {
+            const buffer = await TestPlatform.loadFile(`test-data/corrupt/healthy.gp5`);
+            buffer.fill(0, 1570);
+
+            const importer = GpImporterTestHelper.prepareImporterWithBytes(buffer, new Settings());
+
+            expect(() => importer.readScore()).toThrow('damaged: bar 2 of 3, track 1 holds no beats');
+        });
     });
 
     it('harmonic-types', async () => {
