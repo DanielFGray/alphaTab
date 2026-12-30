@@ -41,6 +41,20 @@ export class MasterBarTickLookup {
     public end: number = 0;
 
     /**
+     * Gets or sets the 0-based repeat pass in which the MasterBar is played. It selects the alternate
+     * ending and is the verse to show on stacked lyrics. It is not the number of times the bar was played before.
+     *
+     * - A bar within a repeat has the pass of its innermost repeat. Inner repeats count anew on every pass
+     *   of the outer one.
+     * - Without alternate endings, a repeat with multiple closings counts per closing: a bar has the count of
+     *   the first closing which repeats it.
+     * - An alternate ending written after the closing of its repeat has the final pass of that repeat.
+     * - After a D.C. or D.S. jump repeats are played as their final pass, until the jump to the Coda.
+     * - All other bars are in pass 0.
+     */
+    public repeatPass: number = 0;
+
+    /**
      * Gets or sets the current tempo when the MasterBar is played.
      * @deprecated use {@link tempoChanges}
      */
@@ -59,12 +73,12 @@ export class MasterBarTickLookup {
     public masterBar!: MasterBar;
 
     /**
-     * The first beat in the bar. 
+     * The first beat in the bar.
      */
     public firstBeat: BeatTickLookup | null = null;
 
     /**
-     * The last beat in the bar. 
+     * The last beat in the bar.
      */
     public lastBeat: BeatTickLookup | null = null;
 

@@ -1,3 +1,4 @@
+import type { MasterBarTickLookup } from '@coderline/alphatab/midi/MasterBarTickLookup';
 import { Direction } from '@coderline/alphatab/model/Direction';
 import type { MasterBar } from '@coderline/alphatab/model/MasterBar';
 import type { RepeatGroup } from '@coderline/alphatab/model/RepeatGroup';
@@ -86,6 +87,22 @@ class Repeat {
                 this._pass = Math.max(this._pass, iteration);
             }
         }
+    }
+
+    /**
+     * The 0-based pass in which the given bar of this repeat is played.
+     * Without alternate endings it is the count of the first closing which repeats the bar.
+     */
+    public passOf(masterBar: MasterBar): number {
+        if (!this._hasAlternateEndings) {
+            const closings = this.group.closings;
+            for (let i = 0; i < closings.length; i++) {
+                if (closings[i].index >= masterBar.index) {
+                    return this._iterations[i];
+                }
+            }
+        }
+        return this._pass;
     }
 
     /**
@@ -250,6 +267,10 @@ export class MidiPlaybackController {
     private _takenJumps: Set<MasterBar> = new Set<MasterBar>();
 
     public shouldPlay: boolean = true;
+    /**
+     * The repeat pass of the current bar, see {@link MasterBarTickLookup.repeatPass}.
+     */
+    public repeatPass: number = 0;
     public index: number = 0;
     public currentTick: number = 0;
 
@@ -270,8 +291,23 @@ export class MidiPlaybackController {
         this.shouldPlay = repeat === null || repeat.isPlayed(masterBar);
 
         if (this.shouldPlay) {
+            this.repeatPass = this._passOf(masterBar, repeat);
             this.currentTick += masterBar.calculateDuration();
         }
+    }
+
+    private _passOf(masterBar: MasterBar, repeat: Repeat | null): number {
+        if (repeat !== null) {
+            return repeat.passOf(masterBar);
+        }
+
+        // an alternate ending written after the closing of its repeat belongs to the final pass of it
+        const group = masterBar.repeatGroup;
+        if (masterBar.alternateEndings !== 0 && group.isClosed) {
+            return new Repeat(group, true).passOf(masterBar);
+        }
+
+        return 0;
     }
 
     public moveNext(): void {

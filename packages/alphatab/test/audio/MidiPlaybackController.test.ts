@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { Logger } from '@coderline/alphatab/Logger';
+import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMidiFileHandler';
+import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
+import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import { MidiPlaybackController } from '@coderline/alphatab/midi/MidiPlaybackController';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { GpImporterTestHelper } from 'test/importer/GpImporterTestHelper';
@@ -710,5 +713,67 @@ describe('MidiPlaybackControllerTest', () => {
             1, 2, 3, 7, 8, 9, 10, 10
         ];
         testAlphaTexRepeat(tex, expectedBars, 50);
+    });
+
+    // Repeat passes of the tick lookup
+
+    /**
+     * Checks the played bars of the tick lookup, each written as "barIndex:repeatPass".
+     */
+    function testRepeatPasses(tex: string, expected: string): void {
+        const score: Score = ScoreLoader.loadAlphaTex(tex);
+        const generator = new MidiFileGenerator(score, null, new AlphaSynthMidiFileHandler(new MidiFile()));
+        generator.generate();
+        expect(generator.tickLookup.masterBars.map(b => `${b.masterBar.index}:${b.repeatPass}`).join(' ')).toBe(
+            expected
+        );
+    }
+
+    it('repeat-pass-without-alternate-endings', () => {
+        testRepeatPasses('. \\ro :1 r | \\rc 3 r | r', '0:0 1:0 0:1 1:1 0:2 1:2 2:0');
+    });
+
+    it('repeat-pass-skipped-and-trailing-endings', () => {
+        // the bar of ending 3 follows the closing of its repeat, the bar after it is outside of the repeat
+        testRepeatPasses('. \\ro :1 r | \\ae (1 2) \\rc 3 r | \\ae 3 r | r', '0:0 1:0 0:1 1:1 0:2 2:2 3:0');
+    });
+
+    it('repeat-pass-unmarked-continuation', () => {
+        testRepeatPasses('. \\ro :1 r | \\ae 1 r | \\rc 2 r | \\ae 2 r | \\rc 2 r | r', '0:0 1:0 2:0 0:1 3:1 4:1 5:0');
+    });
+
+    it('repeat-pass-nested', () => {
+        // the inner repeat counts anew on every pass of the outer one
+        testRepeatPasses(
+            '. \\ro :1 r | \\ro r | \\rc 2 r | \\rc 2 r',
+            '0:0 1:0 2:0 1:1 2:1 3:0 0:1 1:0 2:0 1:1 2:1 3:1'
+        );
+    });
+
+    it('repeat-pass-multiple-closes', () => {
+        // each closing counts its own repeats, like a nested repeat
+        testRepeatPasses('. \\ro :1 r | \\rc 2 r | r | \\rc 2 r', '0:0 1:0 0:1 1:1 2:0 3:0 0:0 1:0 0:1 1:1 2:1 3:1');
+    });
+
+    it('repeat-pass-dal-segno-into-final-pass', () => {
+        testRepeatPasses(
+            '. \\ro \\jump Segno :1 r | \\ae 1 \\rc 2 r | \\ae 2 \\jump Fine r | \\jump DalSegnoAlFine r',
+            '0:0 1:0 0:1 2:1 3:0 0:1 2:1'
+        );
+    });
+
+    it('repeat-pass-da-capo', () => {
+        testRepeatPasses('. \\ro :1 r | \\rc 3 r | \\jump DaCapo r', '0:0 1:0 0:1 1:1 0:2 1:2 2:0 0:2 1:2 2:0');
+    });
+
+    it('repeat-pass-jump-into-unheard-repeat', () => {
+        testRepeatPasses('. :1 r | \\jump DalSegno r | \\ro \\jump Segno r | \\rc 3 r', '0:0 1:0 2:2 3:2');
+    });
+
+    it('repeat-pass-after-coda', () => {
+        testRepeatPasses(
+            '. \\jump DaCoda :1 r | \\jump DaCapoAlCoda r | \\jump Coda \\ro r | \\rc 2 r',
+            '0:0 1:0 0:0 2:0 3:0 2:1 3:1'
+        );
     });
 });

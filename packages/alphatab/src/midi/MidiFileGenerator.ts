@@ -161,13 +161,13 @@ export class MidiFileGenerator {
             this._score,
             this.syncPoints,
             false,
-            (bar, previousMasterBar, currentTick, currentTempo, occurence) => {
+            (bar, previousMasterBar, currentTick, currentTempo, occurence, repeatPass) => {
                 masterBarDuration = this._generateMasterBar(
                     bar,
                     previousMasterBar,
                     currentTick,
                     currentTempo,
-                    occurence
+                    repeatPass
                 );
                 if (bar.index === 0 && occurence === 0) {
                     // tickshift is added after initial track channel details
@@ -341,7 +341,8 @@ export class MidiFileGenerator {
             previousMasterBar: MasterBar | null,
             currentTick: number,
             currentTempo: number,
-            barOccurence: number
+            barOccurence: number,
+            repeatPass: number
         ) => void,
         generateTracks: (barIndex: number, currentTick: number, currentTempo: number, currentTime: number) => void,
         finish: (endTick: number) => void
@@ -367,7 +368,14 @@ export class MidiFileGenerator {
                 occurence++;
                 barOccurence.set(index, occurence);
 
-                generateMasterBar(bar, previousMasterBar, currentTick, playContext.currentTempo, occurence);
+                generateMasterBar(
+                    bar,
+                    previousMasterBar,
+                    currentTick,
+                    playContext.currentTempo,
+                    occurence,
+                    controller.repeatPass
+                );
 
                 const trackTempo =
                     bar.tempoAutomations.length > 0 ? bar.tempoAutomations[0].value : playContext.currentTempo;
@@ -592,7 +600,7 @@ export class MidiFileGenerator {
         previousMasterBar: MasterBar | null,
         currentTick: number,
         currentTempo: number,
-        _barOccurence: number
+        repeatPass: number
     ): number {
         // time signature
         if (
@@ -629,6 +637,7 @@ export class MidiFileGenerator {
         }
 
         masterBarLookup.masterBar = masterBar;
+        masterBarLookup.repeatPass = repeatPass;
         masterBarLookup.start = currentTick;
         masterBarLookup.end = masterBarLookup.start + masterBarDuration;
         this.tickLookup.addMasterBar(masterBarLookup);
