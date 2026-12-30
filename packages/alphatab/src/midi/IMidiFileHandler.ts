@@ -1,4 +1,5 @@
 import type { ControllerType } from '@coderline/alphatab/midi/ControllerType';
+import type { MidiNoteSource } from '@coderline/alphatab/midi/MidiNoteSource';
 
 /**
  * A handler is responsible for writing midi events to a custom structure
@@ -29,8 +30,17 @@ export interface IMidiFileHandler {
      * @param key The key of the note to play
      * @param velocity The velocity which should be applied to the note (derived from the note dynamics).
      * @param channel The midi channel on which the note should be played.
+     * @param source Where in the score the note comes from.
      */
-    addNote(track: number, start: number, length: number, key: number, velocity: number, channel: number): void;
+    addNote(
+        track: number,
+        start: number,
+        length: number,
+        key: number,
+        velocity: number,
+        channel: number,
+        source: MidiNoteSource
+    ): void;
 
     /**
      * Adds a control change to the generated midi file.

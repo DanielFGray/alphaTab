@@ -1,5 +1,6 @@
 import type { ControllerType } from '@coderline/alphatab/midi/ControllerType';
 import type { IMidiFileHandler } from '@coderline/alphatab/midi/IMidiFileHandler';
+import type { MidiNoteSource } from '@coderline/alphatab/midi/MidiNoteSource';
 
 /**
  * @internal
@@ -27,8 +28,17 @@ export class FlatMidiEventGenerator implements IMidiFileHandler {
         this.midiEvents.push(e);
     }
 
-    public addNote(track: number, start: number, length: number, key: number, velocity: number, channel: number): void {
+    public addNote(
+        track: number,
+        start: number,
+        length: number,
+        key: number,
+        velocity: number,
+        channel: number,
+        source?: MidiNoteSource
+    ): void {
         const e = new FlatNoteEvent(start, track, channel, length, key, velocity);
+        e.source = source;
         this.midiEvents.push(e);
     }
 
@@ -337,6 +347,8 @@ export class FlatNoteEvent extends FlatChannelMidiEvent {
     public length: number = 0;
     public key: number = 0;
     public velocity: number;
+    /** Where the note comes from; not part of {@link equals}. */
+    public source?: MidiNoteSource;
 
     public constructor(tick: number, track: number, channel: number, length: number, key: number, velocity: number) {
         super(tick, track, channel);

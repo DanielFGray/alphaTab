@@ -42,6 +42,7 @@ import { NoteOrnament } from '@coderline/alphatab/model/NoteOrnament';
 import { Rasgueado } from '@coderline/alphatab/model/Rasgueado';
 import { BackingTrackSyncPoint } from '@coderline/alphatab/synth/IAlphaSynth';
 import { GeneralMidi } from '@coderline/alphatab/midi/GeneralMidi';
+import { MidiNoteSource } from '@coderline/alphatab/midi/MidiNoteSource';
 
 /**
  * @internal
@@ -101,6 +102,7 @@ export class MidiFileGenerator {
     private _settings: Settings;
     private _handler: IMidiFileHandler;
     private _programsPerChannel: Map<number, number> = new Map<number, number>();
+    private _playedBar: MasterBarTickLookup | null = null;
 
     private _currentTime: number = 0;
     private _calculatedBeatTimers: Set<number> = new Set<number>();
@@ -641,6 +643,7 @@ export class MidiFileGenerator {
         masterBarLookup.start = currentTick;
         masterBarLookup.end = masterBarLookup.start + masterBarDuration;
         this.tickLookup.addMasterBar(masterBarLookup);
+        this._playedBar = masterBarLookup;
 
         return masterBarDuration;
     }
@@ -926,7 +929,8 @@ export class MidiFileGenerator {
                     deadSlapDuration,
                     t,
                     MidiUtils.dynamicToVelocity(DynamicValue.F),
-                    staff.track.playbackInfo.primaryChannel
+                    staff.track.playbackInfo.primaryChannel,
+                    new MidiNoteSource(beat, null, this._playedBar, beatStart)
                 );
             }
         }
@@ -985,6 +989,7 @@ export class MidiFileGenerator {
                 ? brushInfo[note.string - 1]
                 : 0;
         const noteStart: number = beatStart + brushOffset;
+        const source = new MidiNoteSource(note.beat, note, this._playedBar, beatStart);
         const noteDuration: MidiNoteDuration = this._getNoteDuration(note, beatDuration, tempoOnBeatStart);
         noteDuration.untilTieOrSlideEnd -= brushOffset;
         noteDuration.noteOnly -= brushOffset;
@@ -1014,14 +1019,14 @@ export class MidiFileGenerator {
 
         // Rasgueado
         if (note.beat.hasRasgueado) {
-            this._generateRasgueado(track, note, noteStart, noteKey, velocity, channel, rasgueadoInfo!);
+            this._generateRasgueado(track, note, noteStart, noteKey, velocity, channel, rasgueadoInfo!, source);
             // no further generation needed / supported
             return;
         }
 
         // Ornaments
         if (note.ornament !== NoteOrnament.None) {
-            this._generateOrnament(track, note, noteStart, noteSoundDuration, noteKey, velocity, channel);
+            this._generateOrnament(track, note, noteStart, noteSoundDuration, noteKey, velocity, channel, source);
             // no further generation needed / supported
             return;
         }
@@ -1029,7 +1034,7 @@ export class MidiFileGenerator {
         //
         // Trill
         if (note.isTrill && !staff.isPercussion) {
-            this._generateTrill(note, noteStart, noteDuration, noteKey, velocity, channel);
+            this._generateTrill(note, noteStart, noteDuration, noteKey, velocity, channel, source);
             // no further generation needed
             return;
         }
@@ -1037,7 +1042,7 @@ export class MidiFileGenerator {
         //
         // Tremolo Picking
         if (note.beat.isTremolo) {
-            this._generateTremoloPicking(note, noteStart, noteDuration, noteKey, velocity, channel);
+            this._generateTremoloPicking(note, noteStart, noteDuration, noteKey, velocity, channel, source);
             // no further generation needed
             return;
         }
@@ -1060,7 +1065,7 @@ export class MidiFileGenerator {
         // for tied notes, and target notes of legato slides we do not pick the note
         // the previous one is extended
         if (!note.isTieDestination && (!note.slideOrigin || note.slideOrigin.slideOutType !== SlideOutType.Legato)) {
-            this._handler.addNote(track.index, noteStart, noteSoundDuration, noteKey, velocity, channel);
+            this._handler.addNote(track.index, noteStart, noteSoundDuration, noteKey, velocity, channel, source);
         }
     }
 
@@ -1094,7 +1099,8 @@ export class MidiFileGenerator {
         noteDuration: number,
         noteKey: number,
         velocity: number,
-        channel: number
+        channel: number,
+        source: MidiNoteSource
     ) {
         // the duration of the ornament notes preceeding the main note
         // is rather short and fixed.
@@ -1181,14 +1187,22 @@ export class MidiFileGenerator {
         let totalOrnamentDuration = 0;
         for (let i = 0; i < ornamentNoteKeys.length; i++) {
             const realDuration = ornamentNoteDurations[i] * ornamentDurationFactor;
-            this._handler.addNote(track.index, noteStart, realDuration, ornamentNoteKeys[i], velocity, channel);
+            this._handler.addNote(
+                track.index,
+                noteStart,
+                realDuration,
+                ornamentNoteKeys[i],
+                velocity,
+                channel,
+                source
+            );
 
             noteStart += realDuration;
             totalOrnamentDuration += realDuration;
         }
 
         const remaining = noteDuration - totalOrnamentDuration;
-        this._handler.addNote(track.index, noteStart, remaining, noteKey, velocity, channel);
+        this._handler.addNote(track.index, noteStart, remaining, noteKey, velocity, channel, source);
     }
 
     private _getNoteDuration(note: Note, beatPlayDuration: number, tempoOnBeatStart: number): MidiNoteDuration {
@@ -1966,7 +1980,8 @@ export class MidiFileGenerator {
         noteKey: number,
         velocity: number,
         channel: number,
-        rasgueadoInfo: RasgueadoInfo
+        rasgueadoInfo: RasgueadoInfo,
+        source: MidiNoteSource
     ) {
         let tick: number = noteStart;
 
@@ -1976,7 +1991,15 @@ export class MidiFileGenerator {
                 note.isStringed && note.string <= brushInfo.length ? brushInfo[note.string - 1] : 0;
             const duration = rasgueadoInfo.durations[i] as number;
 
-            this._handler.addNote(track.index, tick + brushOffset, duration - brushOffset, noteKey, velocity, channel);
+            this._handler.addNote(
+                track.index,
+                tick + brushOffset,
+                duration - brushOffset,
+                noteKey,
+                velocity,
+                channel,
+                source
+            );
 
             tick += duration;
         }
@@ -1988,7 +2011,8 @@ export class MidiFileGenerator {
         noteDuration: MidiNoteDuration,
         noteKey: number,
         dynamicValue: number,
-        channel: number
+        channel: number,
+        source: MidiNoteSource
     ): void {
         const track: Track = note.beat.voice.bar.staff.track;
         const trillKey: number = note.stringTuning + note.trillFret;
@@ -2004,7 +2028,15 @@ export class MidiFileGenerator {
             if (tick + trillLength >= end) {
                 trillLength = end - tick;
             }
-            this._handler.addNote(track.index, tick, trillLength, realKey ? noteKey : trillKey, dynamicValue, channel);
+            this._handler.addNote(
+                track.index,
+                tick,
+                trillLength,
+                realKey ? noteKey : trillKey,
+                dynamicValue,
+                channel,
+                source
+            );
             realKey = !realKey;
             tick += trillLength;
         }
@@ -2016,7 +2048,8 @@ export class MidiFileGenerator {
         noteDuration: MidiNoteDuration,
         noteKey: number,
         dynamicValue: number,
-        channel: number
+        channel: number,
+        source: MidiNoteSource
     ): void {
         const track: Track = note.beat.voice.bar.staff.track;
         const marks = note.beat.tremoloPicking!.marks;
@@ -2036,7 +2069,7 @@ export class MidiFileGenerator {
             if (tick + tpLength >= end) {
                 tpLength = end - tick;
             }
-            this._handler.addNote(track.index, tick, tpLength, noteKey, dynamicValue, channel);
+            this._handler.addNote(track.index, tick, tpLength, noteKey, dynamicValue, channel, source);
             tick += tpLength;
         }
     }
@@ -2387,6 +2420,8 @@ export class MidiFileGenerator {
     }
 
     public prepareSingleBeat(beat: Beat) {
+        this._playedBar = null;
+
         // collect tempo and program at given beat
         let tempo = -1;
         let program = -1;

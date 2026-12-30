@@ -38,6 +38,7 @@ export {
 } from '@coderline/alphatab/midi/MidiEvent';
 export { MidiFile, MidiFileFormat, MidiTrack } from '@coderline/alphatab/midi/MidiFile';
 export { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
+export { MidiNoteSource } from '@coderline/alphatab/midi/MidiNoteSource';
 export {
     MidiTickLookup,
     MidiTickLookupFindBeatResult,
