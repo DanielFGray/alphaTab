@@ -65,6 +65,19 @@ export const tempo: MetadataTagDefinition = {
                             snippet: 'hide'
                         }
                     ]
+                },
+                {
+                    name: 'linear',
+                    shortDescription: 'If specified the tempo changes gradually, not at once',
+                    type: alphaTab.importer.alphaTex.AlphaTexNodeType.Ident,
+                    parseMode: alphaTab.importer.alphaTex.ArgumentListParseTypesMode.Optional,
+                    values: [
+                        {
+                            name: 'linear',
+                            shortDescription: 'If specified the tempo changes gradually, not at once',
+                            snippet: 'linear'
+                        }
+                    ]
                 }
             ]
         }

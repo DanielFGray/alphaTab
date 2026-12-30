@@ -392,4 +392,24 @@ describe('AlphaTexExporterTest', () => {
         expect(actual.masterBars[1].tempoAutomations.map(a => [a.value, a.text])).toEqual([[100, '']]);
         expect(actual.tracks[0].staves[0].bars[1].voices[0].beats[0].notes.length).toBe(1);
     });
+
+    it('keeps-linear-tempo-changes', () => {
+        const score = ScoreLoader.loadAlphaTex(
+            '\\tempo 100 C4 | \\tempo (90 "linear") C4 | \\tempo (120 "Fast" 0.5 hide) C4 | \\tempo (85 0.5) C4 | \\tempo 80 C4'
+        );
+        for (const masterBar of score.masterBars.slice(0, 4)) {
+            masterBar.tempoAutomations[0].isLinear = true;
+        }
+
+        const actual = reload(score).masterBars.map(m =>
+            m.tempoAutomations.map(a => [a.value, a.text, a.ratioPosition, a.isVisible, a.isLinear])
+        );
+        expect(actual).toEqual([
+            [[100, '', 0, true, true]],
+            [[90, 'linear', 0, true, true]],
+            [[120, 'Fast', 0.5, false, true]],
+            [[85, '', 0.5, true, true]],
+            [[80, '', 0, true, false]]
+        ]);
+    });
 });

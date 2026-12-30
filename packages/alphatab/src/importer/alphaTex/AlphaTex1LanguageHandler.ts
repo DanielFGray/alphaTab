@@ -570,6 +570,7 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                 const tempo = (metaData.arguments!.arguments[ti++] as AlphaTexNumberLiteral).value;
                 let tempoLabel = '';
                 let isVisible = true;
+                let isLinear = false;
                 let ratioPosition = 0;
 
                 while (ti < metaData.arguments!.arguments.length) {
@@ -579,6 +580,12 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                             const txt = (metaData.arguments!.arguments[ti] as AlphaTexTextNode).text;
                             if (txt === 'hide') {
                                 isVisible = false;
+                            } else if (
+                                txt === 'linear' &&
+                                metaData.arguments!.arguments[ti].nodeType === AlphaTexNodeType.Ident
+                            ) {
+                                // a quoted "linear" stays a label
+                                isLinear = true;
                             } else {
                                 tempoLabel = txt;
                             }
@@ -595,7 +602,7 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                     tempoAutomation = new Automation();
                     bar.masterBar.tempoAutomations.push(tempoAutomation);
                 }
-                tempoAutomation.isLinear = false;
+                tempoAutomation.isLinear = isLinear;
                 tempoAutomation.type = AutomationType.Tempo;
                 tempoAutomation.value = tempo;
                 tempoAutomation.text = tempoLabel;
@@ -3446,7 +3453,8 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                         Atnf.number(a.value),
                         a.text ? Atnf.string(a.text) : undefined,
                         a.ratioPosition > 0 ? Atnf.number(a.ratioPosition) : undefined,
-                        !a.isVisible ? Atnf.ident('hide') : undefined
+                        !a.isVisible ? Atnf.ident('hide') : undefined,
+                        a.isLinear ? Atnf.ident('linear') : undefined
                     ],
                     // a percussion beat starts with a string, which a bare tempo would take as its label
                     masterBar.score.tracks[0].staves[0].isPercussion ? true : undefined
