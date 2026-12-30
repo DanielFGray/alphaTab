@@ -9,6 +9,7 @@ import { MusicXmlImporter } from '@coderline/alphatab/importer/MusicXmlImporter'
 import type { ScoreImporter } from '@coderline/alphatab/importer/ScoreImporter';
 import { LayoutMode } from '@coderline/alphatab/LayoutMode';
 import { Logger } from '@coderline/alphatab/Logger';
+import { AccentuationType } from '@coderline/alphatab/model/AccentuationType';
 import type { Font } from '@coderline/alphatab/model/Font';
 import { GolpeType } from '@coderline/alphatab/model/GolpeType';
 import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
@@ -26,6 +27,7 @@ import type {
     IAlphaTabWorkerGlobalScope
 } from '@coderline/alphatab/platform/worker/AlphaTabWorkerProtocol';
 import { type BarRendererFactory, EffectBandMode } from '@coderline/alphatab/rendering/BarRendererFactory';
+import { createAccentuationEffectInfo } from '@coderline/alphatab/rendering/effects/AccentuationEffectInfo';
 import { alternateEndingsEffectInfo } from '@coderline/alphatab/rendering/effects/AlternateEndingsEffectInfo';
 import { barNumberEffectInfo } from '@coderline/alphatab/rendering/effects/BarNumberEffectInfo';
 import { beatBarreEffectInfo } from '@coderline/alphatab/rendering/effects/BeatBarreEffectInfo';
@@ -567,6 +569,21 @@ export class Environment {
             { effect: leftHandTapEffectInfo, mode: EffectBandMode.OwnedTop },
             {
                 effect: createGolpeEffectInfo(GolpeType.Finger),
+                mode: EffectBandMode.OwnedTop,
+                shouldCreate: staff => !staff.showStandardNotation
+            },
+            {
+                effect: createAccentuationEffectInfo(AccentuationType.Normal),
+                mode: EffectBandMode.OwnedTop,
+                shouldCreate: staff => !staff.showStandardNotation
+            },
+            {
+                effect: createAccentuationEffectInfo(AccentuationType.Heavy),
+                mode: EffectBandMode.OwnedTop,
+                shouldCreate: staff => !staff.showStandardNotation
+            },
+            {
+                effect: createAccentuationEffectInfo(AccentuationType.Tenuto),
                 mode: EffectBandMode.OwnedTop,
                 shouldCreate: staff => !staff.showStandardNotation
             },

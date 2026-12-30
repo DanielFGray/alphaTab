@@ -16,7 +16,7 @@ export class AccentuationGlyph extends EffectGlyph {
         this._note = note;
     }
 
-    private static _getSymbol(accentuation: AccentuationType, above: boolean): MusicFontSymbol {
+    public static _getSymbol(accentuation: AccentuationType, above: boolean): MusicFontSymbol {
         switch (accentuation) {
             case AccentuationType.None:
                 return MusicFontSymbol.None;

@@ -382,7 +382,12 @@ export enum NotationElement {
     /**
      * The slide text shown on slurs.
      */
-    EffectSlideText = 57
+    EffectSlideText = 57,
+
+    /**
+     * The accent, heavy accent and tenuto marks above a tab staff which shows no standard notation.
+     */
+    EffectAccentuation = 58
 }
 
 /**

@@ -249,4 +249,25 @@ describe('EffectPlacementTests', () => {
         expect(peak).toBeGreaterThan(20);
         expect(sky.maxHeightInRange(curveStart, curveStart + 5)).toBeLessThan(peak / 2);
     });
+
+    it('accents-above-a-tab-staff-without-standard-notation', async () => {
+        const tex = `
+            \\staff {tabs}
+            :4 0.6{ac} 2.5{hac} 2.4{ten} 0.3
+        `;
+        const accentBands = (renderer: ScoreRenderer): string[] =>
+            renderer.layout!.systems[0].allStaves.flatMap(staff =>
+                staff.barRenderers[0].topEffects.bands
+                    .filter(b => !b.isEmpty && b.info.effectId.startsWith('EffectAccentuation.'))
+                    .map(b => b.info.effectId)
+            );
+
+        expect(accentBands(await render(tex)).sort()).toEqual([
+            'EffectAccentuation.Heavy',
+            'EffectAccentuation.Normal',
+            'EffectAccentuation.Tenuto'
+        ]);
+        // with standard notation the note heads carry the marks, the tab does not repeat them
+        expect(accentBands(await render(tex.replace('{tabs}', '{score tabs}')))).toEqual([]);
+    });
 });
