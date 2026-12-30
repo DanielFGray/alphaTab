@@ -1,6 +1,6 @@
 {
     "name": "@coderline/alphatab",
-    "version": "1.9.0-dfg.5",
+    "version": "1.9.0-dfg.6",
     "description": "Render and play interactive sheet music and guitar tablature from Guitar Pro, MusicXML, Capella and alphaTex, in the browser, Node.js, .NET and Android.",
     "keywords": [
         "music-notation",

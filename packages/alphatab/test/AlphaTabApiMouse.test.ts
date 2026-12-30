@@ -195,6 +195,22 @@ describe('AlphaTabApiMouseTests', () => {
         api.destroy();
     });
 
+    it('api-highlight-of-one-beat-draws-its-box', async () => {
+        const api = await createApi();
+        const beat = beats(api)[1];
+        const highlights = trackHighlights(api);
+
+        api.highlightPlaybackRange(beat, beat);
+
+        expect(highlights.length).toBe(1);
+        expect(highlights[0].startBeat).toBe(beat);
+        expect(highlights[0].endBeat).toBe(beat);
+        expect(highlights[0].highlightBlocks!.length).toBe(1);
+        expect(highlights[0].highlightBlocks![0].w).toBeCloseTo(api.boundsLookup!.findBeat(beat)!.realBounds.w);
+
+        api.destroy();
+    });
+
     it('release-outside-beats-ends-press', async () => {
         const api = await createApi();
         mouseDown(api, argsAtBeat(api, beats(api)[0]));

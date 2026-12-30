@@ -3349,7 +3349,7 @@ export class AlphaTabApiBase<TSettings> {
         }
 
         selectionWrapper.clear();
-        if (!startBeat || !endBeat || startBeat.beat === endBeat.beat) {
+        if (!startBeat || !endBeat) {
             (this.playbackRangeHighlightChanged as EventEmitterOfT<PlaybackHighlightChangeEventArgs>).trigger({});
             return;
         }
